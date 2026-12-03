@@ -13,7 +13,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <body>
     <div class="motto-bar">«Tecnósfera al servicio de la Biósfera.» — «La Paz Es El Camino.»</div>
     <header>
-        <h1 data-i18n="mainTitle">Laboratorio de Gross-Pitaevskii 2D</h1>
+        <div class="title-group">
+            <button type="button" id="toggleSidebar" class="icon-btn" aria-controls="sidebar" aria-expanded="true">☰</button>
+            <h1 data-i18n="mainTitle">Laboratorio de Gross-Pitaevskii 2D</h1>
+        </div>
         <select id="langSelect" aria-label="Idioma / Language / Langue">
             <option value="es">ES</option>
             <option value="en">EN</option>
@@ -21,22 +24,98 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         </select>
     </header>
 
-    <main>
-        <section class="card">
-            <h2 data-i18n="statusTitle">Estado del proyecto</h2>
-            <p data-i18n="statusText"></p>
-        </section>
-        <section class="card">
-            <h2 data-i18n="scopeTitle">Alcance</h2>
-            <p data-i18n="scopeText"></p>
-            <p><a href="https://github.com/amurlaniakea/bose-einstein-lab" data-i18n="siblingLink">bose-einstein-lab</a></p>
-        </section>
-    </main>
+    <div class="layout" id="layout">
+        <aside class="sidebar" id="sidebar">
+            <div class="control-group">
+                <label for="gSlider"><span data-i18n="lblG">Interacción g</span>: <span id="gVal" class="stat-val">20</span></label>
+                <input type="range" id="gSlider" min="0" max="200" step="1" value="20">
+            </div>
+            <div class="control-group">
+                <label for="gridSelect" data-i18n="lblGrid">Malla</label>
+                <select id="gridSelect">
+                    <option value="64">64 × 64</option>
+                    <option value="128">128 × 128</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="speedSlider"><span data-i18n="lblSpeed">Velocidad (pasos por tick)</span>: <span id="speedVal" class="stat-val">4</span></label>
+                <input type="range" id="speedSlider" min="1" max="10" step="1" value="4">
+            </div>
+
+            <div class="buttons">
+                <button type="button" id="btnGround" data-i18n="btnGround">Estado fundamental</button>
+                <button type="button" id="btnPlay" data-i18n="btnPlay">Reproducir</button>
+                <button type="button" id="btnKick" data-i18n="btnKick">Patada de respiración</button>
+                <button type="button" id="btnReset" data-i18n="btnReset">Reiniciar</button>
+            </div>
+
+            <div class="stats">
+                <div><span data-i18n="statT">t</span> = <span id="statT" class="stat-val">0</span></div>
+                <div><span data-i18n="statNorm">Norma</span> = <span id="statNorm" class="stat-val">1</span></div>
+                <div><span data-i18n="statE">E por partícula</span> = <span id="statE" class="stat-val">0</span></div>
+                <div><span data-i18n="statMu">μ</span> = <span id="statMu" class="stat-val">0</span></div>
+                <div><span data-i18n="statR2">⟨r²⟩</span> = <span id="statR2" class="stat-val">0</span></div>
+            </div>
+
+            <details id="panelData">
+                <summary data-i18n="sumData">📊 Panel de Datos</summary>
+                <div class="panel-content" data-i18n="txtData"></div>
+            </details>
+
+            <details id="panelTheory">
+                <summary data-i18n="sumTheory">🔬 Explicaciones</summary>
+                <div class="panel-content" data-i18n="txtTheory"></div>
+            </details>
+
+            <details id="panelEq">
+                <summary data-i18n="lblEq">📐 Ecuaciones de este laboratorio</summary>
+                <div class="eq-list">
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameGpe">Ecuación de Gross-Pitaevskii 2D</div>
+                        <div class="eq-formula"><math display="block"><mi>i</mi><mfrac><mrow><mo>∂</mo><mi>ψ</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac><mo>=</mo><mrow><mo>[</mo><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mo>∇</mo><mn>2</mn></msup><mo>+</mo><mi>V</mi><mo>+</mo><mi>g</mi><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup><mo>]</mo></mrow><mi>ψ</mi></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameTrap">Trampa armónica y normalización</div>
+                        <div class="eq-formula"><math display="block"><mi>V</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mrow><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>)</mo></mrow><mo>,</mo><mspace width="1em"/><mo>∫</mo><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup><mi>dA</mi><mo>=</mo><mn>1</mn></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameEn">Energía por partícula</div>
+                        <div class="eq-formula"><math display="block"><mi>E</mi><mo>=</mo><mo>∫</mo><mrow><mo>[</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>|</mo><mo>∇</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mi>V</mi><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mi>g</mi><mn>2</mn></mfrac><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>4</mn></msup><mo>]</mo></mrow><mi>dA</mi></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameSplit">Paso split-step de Strang (tiempo real)</div>
+                        <div class="eq-formula"><math display="block"><mi>ψ</mi><mo stretchy="false">(</mo><mi>t</mi><mo>+</mo><mi>Δt</mi><mo stretchy="false">)</mo><mo>≈</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><msub><mi>V</mi><mi>ef</mi></msub><mi>Δt</mi><mo>/</mo><mn>2</mn></mrow></msup><mspace width="0.2em"/><msup><mi mathvariant="script">F</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo>[</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><msup><mi>k</mi><mn>2</mn></msup><mi>Δt</mi><mo>/</mo><mn>2</mn></mrow></msup><mspace width="0.2em"/><mi mathvariant="script">F</mi><mrow><mo>[</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><msub><mi>V</mi><mi>ef</mi></msub><mi>Δt</mi><mo>/</mo><mn>2</mn></mrow></msup><mi>ψ</mi><mo>]</mo></mrow><mo>]</mo></mrow></math><math display="block"><msub><mi>V</mi><mi>ef</mi></msub><mo>=</mo><mi>V</mi><mo>+</mo><mi>g</mi><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameTf">Límite de Thomas-Fermi (g grande)</div>
+                        <div class="eq-formula"><math display="block"><mi>n</mi><mo stretchy="false">(</mo><mi>r</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mi>μ</mi><mo>−</mo><mi>V</mi></mrow><mi>g</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>μ</mi><mo>=</mo><msqrt><mfrac><mi>g</mi><mi>π</mi></mfrac></msqrt><mo>,</mo><mspace width="1em"/><mi>R</mi><mo>=</mo><msqrt><mrow><mn>2</mn><mi>μ</mi></mrow></msqrt></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameBr">Modo de respiración (frecuencia 2ω)</div>
+                        <div class="eq-formula"><math display="block"><mfrac><mrow><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><mo stretchy="false">⟩</mo></mrow><mrow><mi>d</mi><msup><mi>t</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mo>−</mo><mn>4</mn><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><mo stretchy="false">⟩</mo><mo>+</mo><mn>4</mn><mi>E</mi></math></div>
+                    </div>
+                </div>
+            </details>
+            <div class="eq-scope" data-i18n="eqScope"></div>
+            <a href="https://github.com/amurlaniakea/bose-einstein-lab" data-i18n="siblingLink">bose-einstein-lab</a>
+        </aside>
+
+        <main class="main-content">
+            <div class="status" id="status" role="status" aria-live="polite"></div>
+            <div class="canvas-container">
+                <canvas id="simCanvas" width="512" height="512" role="img"></canvas>
+            </div>
+            <p class="hint" data-i18n="hintText"></p>
+        </main>
+    </div>
 
     <footer>
         <div class="brand"><span class="mago">MagoPredator</span> <span class="spain">SPAIN</span></div>
         <div>© 2026 Pedro Sordo Martínez</div>
     </footer>
+    <script src="js/fft.js"></script>
+    <script src="js/gpe.js"></script>
+    <script src="js/stepper.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

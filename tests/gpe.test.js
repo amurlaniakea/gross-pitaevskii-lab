@@ -127,3 +127,45 @@ for (const g of [0, 20]) {
         assert.ok(Math.abs(period - PERIOD_MONOPOLE) / PERIOD_MONOPOLE < 1e-4, `periodo ${period} vs π`);
     });
 }
+
+test('setG cambia la interacción sin tocar ψ, y density() integra la norma', () => {
+    const sim = GPE.createSimulation({ N: 64, L: 16, g: 5 });
+    sim.setGaussian(1.2);
+    const before = Float64Array.from(sim.psiRe);
+    sim.setG(9);
+    assert.strictEqual(sim.g, 9);
+    assert.deepStrictEqual(Float64Array.from(sim.psiRe), before, 'ψ no debe cambiar');
+    assert.ok(Math.abs(sim.energies().interaction - 9 / (4 * Math.PI * 1.2 ** 2)) < 1e-9, 'la energía de interacción usa el g nuevo');
+    const rho = sim.density(new Float64Array(64 * 64));
+    assert.ok(Math.abs(rho.reduce((a, b) => a + b, 0) * sim.dx * sim.dx - 1) < 1e-12, '∫|ψ|² = 1');
+    assert.throws(() => sim.setG(-1), RangeError);
+    assert.throws(() => sim.density(new Float64Array(10)), RangeError);
+});
+
+test('relaxChunk: la velocidad de cambio de ψ decrece y alcanza la convergencia por tandas', () => {
+    const sim = GPE.createSimulation({ N: 64, L: 16, g: 20 });
+    sim.setGaussian(1.5);
+    const rates = [];
+    let converged = false;
+    for (let k = 0; k < 400 && !converged; k++) {
+        const r = sim.relaxChunk({ dtau: 0.004, steps: 25, tol: 1e-6 });
+        rates.push(r.rate); converged = r.converged;
+    }
+    assert.ok(converged, 'no convergió por tandas');
+    assert.ok(rates[0] > 100 * rates[rates.length - 1], 'la velocidad de cambio debe caer');
+    // el resultado por tandas es el mismo estado que groundState (energía de F1: ≈ 2.0051)
+    assert.ok(Math.abs(sim.energies().energy - 2.005147) < 1e-4, `E=${sim.energies().energy}`);
+});
+
+test('relaxChunk: rate = ‖Δψ‖ / (steps·dτ), medido sobre los datos reales', () => {
+    const sim = GPE.createSimulation({ N: 64, L: 16, g: 20 });
+    sim.setGaussian(1.5);
+    const dtau = 0.004, steps = 10;
+    const re0 = Float64Array.from(sim.psiRe), im0 = Float64Array.from(sim.psiIm);
+    const r = sim.relaxChunk({ dtau, steps, tol: 1e-6 });
+    let d2 = 0;
+    for (let i = 0; i < re0.length; i++) d2 += (sim.psiRe[i] - re0[i]) ** 2 + (sim.psiIm[i] - im0[i]) ** 2;
+    const l2 = Math.sqrt(d2 * sim.dx * sim.dx);
+    assert.ok(l2 > 1e-3, 'el estado inicial debe cambiar de forma apreciable');
+    assert.ok(Math.abs(r.rate - l2 / (steps * dtau)) < 1e-12 * r.rate, `rate=${r.rate} vs ${l2 / (steps * dtau)}`);
+});

@@ -4,7 +4,7 @@
 
 Simulador dinámico de la **ecuación de Gross-Pitaevskii (GPE) en 2D**, en unidades adimensionales, con integración split-step por FFT y **cero dependencias**. Es el repositorio gemelo de [bose-einstein-lab](https://github.com/amurlaniakea/bose-einstein-lab), que se queda como visualización didáctica y no incluye la GPE.
 
-> **Estado: Fase 1 (núcleo numérico).** El núcleo y sus pruebas de física existen; todavía no hay interfaz interactiva y la página publicada es solo un marcador de estado.
+> **Estado: Fase 2 (interfaz).** Núcleo numérico verificado (F1) e interfaz interactiva en ES/EN/FR. Todavía no hay vórtices (F3), expansión libre (F4) ni release (F5).
 
 ## 🚀 Demostración
 
@@ -23,7 +23,7 @@ $$
 - **Split-step Fourier de Strang**: medio paso de potencial en el espacio real, paso cinético completo en el espacio $k$ y medio paso de potencial. En tiempo real es unitario (conserva la norma hasta el error de redondeo), porque la parte local solo cambia la fase.
 - **FFT radix-2 propia** (`js/fft.js`), 1D y 2D, sin dependencias. Malla $N \times N$ con $N$ potencia de 2 (p. ej. 64 o 128), contorno periódico y caja de lado $L$ mayor que el radio de Thomas-Fermi.
 - **Tiempo imaginario** con renormalización para el estado fundamental. El paso se desplaza por el potencial químico $\mu$ dentro del paso y se resuelve de forma exacta el flujo local no lineal; con una normalización ingenua al final del paso el esquema dejaba un sesgo de primer orden en $d\tau$ sobre $\psi$ (se detectó con el virial y está cubierto por una prueba). El criterio de parada mide el cambio de $\psi$, no el de $\mu$, porque $\mu$ es estacionario en el estado fundamental y engaña.
-- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `groundState`, `step`, `energies`, `meanR2`, `applyBreathingKick` y `thomasFermi(g)`.
+- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `setG`, `groundState`, `relaxChunk`, `step`, `energies`, `meanR2`, `density`, `applyBreathingKick` y `thomasFermi(g)`.
 
 ## ✅ Qué se comprueba (y cómo)
 
@@ -50,10 +50,24 @@ Esta relación y la frecuencia universal $2\omega_0$ están en Pitaevskii y Rosc
 
 **Límites honestos.** El modelo es de campo medio. Una interacción de contacto $\delta$ en 2D no está bien definida cuánticamente (divergencias logarítmicas, lo señalan Pitaevskii y Rosch); aquí $g$ es solo un parámetro adimensional de la GPE. Las pruebas de Thomas-Fermi son límites asintóticos: a $g = 1000$ quedan desviaciones del orden de décimas de porcentaje y el test las acota explícitamente. No se ha verificado nada con unidades físicas de átomos reales. Las fórmulas de Thomas-Fermi y del virial las deriva este repositorio y las contrasta numéricamente; no se atribuyen a una fuente primaria.
 
+## 🖥️ Interfaz (Fase 2)
+
+La página muestra la densidad $|\psi|^2$ en un canvas y tiene un panel izquierdo plegable (botón ☰; los plegables empiezan cerrados) con:
+
+- **Interacción $g$** (0 a 200 en la malla de 64×64; 0 a 1000 en la de 128×128) y **velocidad** (pasos por tick).
+- **Estado fundamental**: relaja $\psi$ en tiempo imaginario, por tandas, sin bloquear el navegador.
+- **Reproducir / Pausar**: evolución en tiempo real. Si cambias $g$ con la nube formada y pulsas «Reproducir», haces un cambio brusco de la interacción y la nube respira.
+- **Patada de respiración**: multiplica $\psi$ por $e^{i\alpha r^2}$ y deja que oscile.
+- **Reiniciar**, selector de idioma (ES/EN/FR) y estadísticas en vivo (tiempo, norma, $E$, $\mu$, $\langle r^2 \rangle$).
+
+La animación usa **paso fijo**: $\Delta t = 0.004$ y 60 ticks por segundo, independientes de la frecuencia de la pantalla (un planificador con acumulador, en `js/stepper.js`, comprobado con 30, 60, 75, 120, 144 y 240 Hz). Las ecuaciones van en MathML dentro de un plegable, con un aviso de cuáles usa este laboratorio y cuáles viven en bose-einstein-lab.
+
+**Qué está probado y qué no.** La lógica de la interfaz (paso fijo, mapa de color, textos, estructura del HTML) tiene pruebas automáticas, y el arranque, el cambio de idioma, el cambio de malla y los botones se ejercitaron en un DOM simulado (jsdom). No se ha probado el renderizado en un navegador real, ni el diseño a 390 px.
+
 ## 🗺️ Hoja de ruta
 
-1. **F1** núcleo (FFT, split-step, tiempo imaginario), pruebas y estándar de repo *(en curso, núcleo hecho)*.
-2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR).
+1. **F1** núcleo (FFT, split-step, tiempo imaginario), pruebas y estándar de repo *(hecha)*.
+2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha, pendiente de revisión visual)*.
 3. **F3** vórtices cuantizados.
 4. **F4** expansión libre e interferencia de dos condensados.
 5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab.

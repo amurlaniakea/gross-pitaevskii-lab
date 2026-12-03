@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         opts = opts || {};
         const N = opts.N === undefined ? 64 : opts.N;
         const L = opts.L === undefined ? 16 : opts.L;
-        const g = opts.g === undefined ? 0 : opts.g;
+        let g = opts.g === undefined ? 0 : opts.g;
         if (!FFT.isPowerOfTwo(N)) throw new RangeError('N debe ser potencia de 2');
         if (!(L > 0) || !Number.isFinite(L)) throw new RangeError('L debe ser > 0');
         if (!(g >= 0) || !Number.isFinite(g)) throw new RangeError('g debe ser finito y >= 0');
@@ -77,11 +77,27 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         const wIm = new Float64Array(size);
         const plan = FFT.createPlan2D(N);
         let kinCache = { key: '', re: null, im: null };
+        const relaxOld = { re: null, im: null };
 
         const sim = {
             N, L, g, dx, x, V, K2, psiRe, psiIm,
             t: 0,
             _mu: null,   // estimación del potencial químico para el tiempo imaginario
+
+            /** Cambia la interacción g ≥ 0 sin tocar ψ (un cambio brusco = «quench»). */
+            setG(value) {
+                if (!(value >= 0) || !Number.isFinite(value)) throw new RangeError('g debe ser finito y >= 0');
+                g = value;
+                sim.g = value;
+                sim._mu = null;
+            },
+
+            /** Escribe |ψ|² en `out` (Float64Array de longitud N·N, índice = j·N + i). */
+            density(out) {
+                if (out.length !== size) throw new RangeError('tamaño de salida incorrecto');
+                for (let i = 0; i < size; i++) out[i] = psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i];
+                return out;
+            },
 
             /** ∫|ψ|² dA */
             norm() {
@@ -233,12 +249,32 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             },
 
             /**
+             * Avanza `steps` pasos de tiempo imaginario y devuelve la velocidad de cambio de ψ,
+             *   rate = ‖ψ_nuevo - ψ_viejo‖ / (steps·dτ),   converged = rate ≤ tol.
+             * Sirve para relajar por tandas sin bloquear la interfaz.
+             */
+            relaxChunk(o) {
+                const dtau = o.dtau === undefined ? 0.002 : o.dtau;
+                const steps = o.steps === undefined ? 50 : o.steps;
+                const tol = o.tol === undefined ? 1e-8 : o.tol;
+                if (relaxOld.re === null) { relaxOld.re = new Float64Array(size); relaxOld.im = new Float64Array(size); }
+                relaxOld.re.set(psiRe); relaxOld.im.set(psiIm);
+                for (let k = 0; k < steps; k++) sim.stepImaginary(dtau);
+                let d2 = 0;
+                for (let i = 0; i < size; i++) {
+                    const a = psiRe[i] - relaxOld.re[i], b = psiIm[i] - relaxOld.im[i];
+                    d2 += a * a + b * b;
+                }
+                const rate = Math.sqrt(d2 * dA) / (steps * dtau);
+                return { rate, converged: rate <= tol };
+            },
+
+            /**
              * Estado fundamental por tiempo imaginario con renormalización.
              * Criterio de parada sobre la FUNCIÓN DE ONDA, no sobre μ: μ es estacionario
              * en el estado fundamental (su error es de segundo orden en el error de ψ),
-             * así que pararía con ψ todavía lejos. Se mide la velocidad de cambio
-             *   ‖ψ_nuevo - ψ_viejo‖ / Δτ
-             * entre comprobaciones y se para cuando baja de `tol`.
+             * así que pararía con ψ todavía lejos. Se para cuando la velocidad de cambio
+             * de ψ (ver relaxChunk) baja de `tol`.
              * Opciones: dtau (0.002), tol (1e-8), maxSteps (100000), checkEvery (50).
              */
             groundState(o) {
@@ -247,20 +283,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 const tol = o.tol === undefined ? 1e-8 : o.tol;
                 const maxSteps = o.maxSteps === undefined ? 100000 : o.maxSteps;
                 const every = o.checkEvery === undefined ? 50 : o.checkEvery;
-                const oldRe = new Float64Array(size), oldIm = new Float64Array(size);
                 sim.normalize();
                 let steps = 0, converged = false, rate = Infinity;
                 while (steps < maxSteps) {
-                    oldRe.set(psiRe); oldIm.set(psiIm);
-                    for (let k = 0; k < every; k++) sim.stepImaginary(dtau);
-                    steps += every;
-                    let d2 = 0;
-                    for (let i = 0; i < size; i++) {
-                        const a = psiRe[i] - oldRe[i], b = psiIm[i] - oldIm[i];
-                        d2 += a * a + b * b;
-                    }
-                    rate = Math.sqrt(d2 * dA) / (every * dtau);
-                    if (rate <= tol) { converged = true; break; }
+                    const r = sim.relaxChunk({ dtau, steps: every, tol });
+                    steps += every; rate = r.rate;
+                    if (r.converged) { converged = true; break; }
                 }
                 sim.t = 0;
                 const e = sim.energies();
