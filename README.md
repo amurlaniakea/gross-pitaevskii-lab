@@ -4,7 +4,7 @@
 
 Simulador dinámico de la **ecuación de Gross-Pitaevskii (GPE) en 2D**, en unidades adimensionales, con integración split-step por FFT y **cero dependencias**. Es el repositorio gemelo de [bose-einstein-lab](https://github.com/amurlaniakea/bose-einstein-lab), que se queda como visualización didáctica y no incluye la GPE.
 
-> **Estado: Fase 2 (interfaz).** Núcleo numérico verificado (F1) e interfaz interactiva en ES/EN/FR. Todavía no hay vórtices (F3), expansión libre (F4) ni release (F5).
+> **Estado: Fase 3 (vórtices cuantizados).** Núcleo numérico verificado (F1), interfaz interactiva (F2) y vórtices con agitador (F3), en ES/EN/FR. Todavía no hay expansión libre ni interferencia (F4) ni release (F5).
 
 ## 🚀 Demostración
 
@@ -23,7 +23,7 @@ $$
 - **Split-step Fourier de Strang**: medio paso de potencial en el espacio real, paso cinético completo en el espacio $k$ y medio paso de potencial. En tiempo real es unitario (conserva la norma hasta el error de redondeo), porque la parte local solo cambia la fase.
 - **FFT radix-2 propia** (`js/fft.js`), 1D y 2D, sin dependencias. Malla $N \times N$ con $N$ potencia de 2 (p. ej. 64 o 128), contorno periódico y caja de lado $L$ mayor que el radio de Thomas-Fermi.
 - **Tiempo imaginario** con renormalización para el estado fundamental. El paso se desplaza por el potencial químico $\mu$ dentro del paso y se resuelve de forma exacta el flujo local no lineal; con una normalización ingenua al final del paso el esquema dejaba un sesgo de primer orden en $d\tau$ sobre $\psi$ (se detectó con el virial y está cubierto por una prueba). El criterio de parada mide el cambio de $\psi$, no el de $\mu$, porque $\mu$ es estacionario en el estado fundamental y engaña.
-- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `setG`, `groundState`, `relaxChunk`, `step`, `energies`, `meanR2`, `density`, `applyBreathingKick` y `thomasFermi(g)`.
+- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `setG`, `groundState`, `relaxChunk`, `step`, `energies`, `meanR2`, `density`, `applyBreathingKick`, `thomasFermi(g)` y, desde la Fase 3, `imprintVortex`, `findVortices`, `windingRect`, `velocity`, `angularMomentum`, `setStirrer` y `stirrerCenter`.
 
 ## ✅ Qué se comprueba (y cómo)
 
@@ -58,17 +58,48 @@ La página muestra la densidad $|\psi|^2$ en un canvas y tiene un panel izquierd
 - **Estado fundamental**: relaja $\psi$ en tiempo imaginario, por tandas, sin bloquear el navegador.
 - **Reproducir / Pausar**: evolución en tiempo real. Si cambias $g$ con la nube formada y pulsas «Reproducir», haces un cambio brusco de la interacción y la nube respira.
 - **Patada de respiración**: multiplica $\psi$ por $e^{i\alpha r^2}$ y deja que oscile.
-- **Reiniciar**, selector de idioma (ES/EN/FR) y estadísticas en vivo (tiempo, norma, $E$, $\mu$, $\langle r^2 \rangle$).
+- **Reiniciar**, selector de idioma (ES/EN/FR) y estadísticas en vivo (tiempo, norma, $E$, $\mu$, $\langle r^2 \rangle$, número de vórtices con su carga neta y $\langle L_z \rangle$).
+- **Vista** de densidad o de fase, marcado de vórtices (rojo $+$, azul $-$), **imprimir vórtice** de carga $\pm 1$ con un clic en el lienzo y **agitador giratorio** (amplitud, radio de la órbita y $\Omega$).
 
 La animación usa **paso fijo**: $\Delta t = 0.004$ y 60 ticks por segundo, independientes de la frecuencia de la pantalla (un planificador con acumulador, en `js/stepper.js`, comprobado con 30, 60, 75, 120, 144 y 240 Hz). Las ecuaciones van en MathML dentro de un plegable, con un aviso de cuáles usa este laboratorio y cuáles viven en bose-einstein-lab.
 
-**Qué está probado y qué no.** La lógica de la interfaz (paso fijo, mapa de color, textos, estructura del HTML) tiene pruebas automáticas, y el arranque, el cambio de idioma, el cambio de malla y los botones se ejercitaron en un DOM simulado (jsdom). No se ha probado el renderizado en un navegador real, ni el diseño a 390 px.
+**Qué está probado y qué no.** La lógica de la interfaz (paso fijo, mapas de color y de fase, conversión lienzo-plano, textos, estructura del HTML) tiene pruebas automáticas, y el arranque, los idiomas, el cambio de malla, imprimir vórtices, la vista de fase y el agitador se ejercitaron en un DOM simulado (jsdom). No se ha probado el renderizado en un navegador real, ni el diseño a 390 px.
+
+## 🌀 Vórtices (Fase 3)
+
+Con $\hbar/m = 1$ la velocidad es $v = \nabla\theta$ (con $\psi = \sqrt{\rho}\,e^{i\theta}$) y, como $\psi$ es univaluada, la circulación está cuantizada:
+
+$$
+\oint \mathbf{v}\cdot d\mathbf{l} = 2\pi n, \qquad n \in \mathbb{Z}
+$$
+
+- **Detección** por enrollamiento de fase: en cada celda de la malla se suman las cuatro diferencias de fase envueltas a $(-\pi, \pi]$ y el resultado dividido por $2\pi$ es la carga $n$ de la celda. `windingRect` hace lo mismo sobre un rectángulo grande y da la suma de las cargas encerradas. **Límite:** dentro de una sola celda la fase envuelta solo distingue con fiabilidad $\lvert n \rvert \le 1$; una carga $\pm 2$ concentrada en una celda se subestima (hay una prueba que lo documenta), y la posición tiene una precisión de $\pm 0.5$ celdas.
+- **Impresión** de un vórtice de carga entera en un punto: `imprintVortex(x0, y0, carga)`. En la interfaz, botón «Imprimir vórtice» y clic en el lienzo.
+- **Agitador**: obstáculo gaussiano $V_{stir} = A\,e^{-\lvert \mathbf{r} - \mathbf{r}_c(t) \rvert^2 / (2w^2)}$ que orbita a radio $R$ y velocidad angular $\Omega$. Se evalúa en el punto medio de cada paso. Solo actúa en tiempo real.
+- **Momento angular** $\langle L_z \rangle$ y campo de velocidad por derivadas espectrales (`angularMomentum`, `velocity`).
+- **Vista de fase** en la interfaz: matiz $= \arg\psi$, brillo $=$ densidad; los vórtices son los puntos donde se recorre el ciclo completo de colores.
+
+### Qué se comprueba
+
+| Prueba | Referencia | Resultado medido |
+|---|---|---|
+| Estados $\psi = (x+iy)^n e^{-r^2/2}$ | autoestados del oscilador 2D: $L_z = n$, $E = 1 + \lvert n \rvert$ | error < 1e-9 |
+| Circulación | $r\,v_\theta = n$ a cualquier radio | error < 1e-4 |
+| Enrollamiento | suma de cargas encerradas (par $++ \to 2$, par $+- \to 0$) | exacto |
+| Vórtice estacionario, $g = 50$ (tiempo imaginario con $L_z = 1$) | $L_z = 1$, $v_\theta = 1/r$, virial | $L_z = 1.000000$, virial ~ 4e-6 |
+| Vórtice impreso fuera del centro, carga $\pm 1$ | persiste, conserva su carga, sentido de giro | 1 vórtice durante todo el intervalo medido |
+| Agitador giratorio | en el sistema rotante se conserva $J = E - \Omega \langle L_z \rangle$ | deriva ~ 2e-6 con $E$ variando un 14 % |
+| Agitar con $\Omega > 0$ y $\Omega < 0$ | imagen especular exacta; sin agitar no hay vórtices | $L_z$ opuestos a 1e-8 |
+
+La conservación de $J$ es la prueba más exigente del integrador con potencial dependiente del tiempo: $E$ y $L_z$ cambian, pero la combinación $E - \Omega L_z$ no, y exige evaluar el agitador en el punto medio del paso (evaluarlo al inicio hace fallar la prueba). Se comprobó además que las pruebas de vórtices fallan si se rompe la fórmula (10 mutaciones: enrollamiento sin envolver la fase, signos de $L_z$, de la velocidad, de la derivada y de la fase impresa, agitador al inicio del paso, energía del agitador, sentido de giro, núcleo sin vaciar y umbral de densidad).
+
+**Qué NO se afirma.** No se da un umbral crítico de nucleación: con un obstáculo de amplitud comparable a $\mu$ el agitado no es limpio (aparecen y desaparecen pares de forma transitoria) y la prueba solo exige lo robusto (con $\Omega = \pm 0.8$ aparecen al menos 4 vórtices de carga unitaria, la carga neta y $L_z$ tienen el signo de $\Omega$ y la imagen especular es exacta). Que un vórtice impreso gire en el sentido de su circulación es una **observación de este código**, no se atribuye a una fuente. Esta simulación es 2D de campo medio y no reproduce el experimento de agitado de Madison et al. (referencias), que es 3D.
 
 ## 🗺️ Hoja de ruta
 
 1. **F1** núcleo (FFT, split-step, tiempo imaginario), pruebas y estándar de repo *(hecha)*.
-2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha, pendiente de revisión visual)*.
-3. **F3** vórtices cuantizados.
+2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha)*.
+3. **F3** vórtices cuantizados *(hecha, pendiente de revisión visual)*.
 4. **F4** expansión libre e interferencia de dos condensados.
 5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab.
 
@@ -99,6 +130,7 @@ node --test tests/*.test.js
 ## 📚 Referencias
 
 - L. P. Pitaevskii y A. Rosch, «Breathing modes and hidden symmetry of trapped atoms in two dimensions», *Phys. Rev. A* **55**, R853 (1997). https://doi.org/10.1103/PhysRevA.55.R853 — arXiv:cond-mat/9608135. (Nota: la ficha de arXiv da la página como «R 835»; el DOI de APS apunta a R853.)
+- K. W. Madison, F. Chevy, W. Wohlleben y J. Dalibard, «Vortex formation in a stirred Bose-Einstein condensate», *Phys. Rev. Lett.* **84**, 806 (2000). https://doi.org/10.1103/PhysRevLett.84.806 — arXiv:cond-mat/9912015. Verificado: agitando con un láser enfocado un condensado de ⁸⁷Rb se forma un vórtice por encima de una frecuencia crítica, y la circulación está cuantizada en $nh/m$.
 
 ## ✏️ Cómo Citar
 

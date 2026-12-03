@@ -55,6 +55,37 @@ test('mapa de color: extremos, saturación y brillo creciente', () => {
     }
 });
 
+test('mapa de fase: ciclo completo de colores, periodicidad 2π y brillo 0 = negro', () => {
+    assert.deepStrictEqual(App.phaseColor(0, 1), [255, 0, 0]);
+    assert.deepStrictEqual(App.phaseColor(2 * Math.PI / 3, 1), [0, 255, 0]);
+    assert.deepStrictEqual(App.phaseColor(4 * Math.PI / 3, 1), [0, 0, 255]);
+    for (const th of [-3, -0.4, 0.9, 2.5]) {
+        assert.deepStrictEqual(App.phaseColor(th, 0.7), App.phaseColor(th + 2 * Math.PI, 0.7), `θ=${th}`);
+        assert.deepStrictEqual(App.phaseColor(th, 0), [0, 0, 0]);
+    }
+    // continuidad: fases próximas dan colores próximos (sin saltos en el ciclo)
+    for (let k = 0; k < 360; k++) {
+        const a = App.phaseColor(k * Math.PI / 180, 1), b = App.phaseColor((k + 1) * Math.PI / 180, 1);
+        assert.ok(Math.max(...a.map((v, i) => Math.abs(v - b[i]))) <= 6, `salto de color en ${k}°`);
+    }
+});
+
+test('lienzo ↔ plano: gridToPixel y pixelToGrid son inversas y coinciden con el centro del píxel que se dibuja', () => {
+    const W = 512, H = 512;
+    for (const [N, L] of [[64, 16], [128, 20]]) {
+        const dx = L / N;
+        for (const [i, j] of [[0, 0], [5, 40], [N / 2, N / 2], [N - 1, N - 1]]) {
+            const x = (i - N / 2) * dx, y = (j - N / 2) * dx;
+            const p = App.gridToPixel(x, y, N, L, W, H);
+            // la muestra (i, j) se dibuja en la fila N-1-j (el eje y va hacia arriba)
+            assert.ok(Math.abs(p.px - (i + 0.5) / N * W) < 1e-9, `px (N=${N}, i=${i})`);
+            assert.ok(Math.abs(p.py - (N - 1 - j + 0.5) / N * H) < 1e-9, `py (N=${N}, j=${j})`);
+            const q = App.pixelToGrid(p.px, p.py, N, L, W, H);
+            assert.ok(Math.abs(q.x - x) < 1e-9 && Math.abs(q.y - y) < 1e-9, 'ida y vuelta');
+        }
+    }
+});
+
 test('configuración de mallas: la caja es mayor que el radio de Thomas-Fermi para g máxima', () => {
     const GPE = require('../js/gpe.js');
     for (const [n, cfg] of Object.entries(App.GRIDS)) {
@@ -93,9 +124,18 @@ test('index.html: panel plegable, plegables cerrados, ecuaciones en MathML y avi
     for (const d of details) assert.doesNotMatch(d, /\bopen\b/, `plegable abierto por defecto: ${d}`);
     assert.match(html, /<details id="panelEq">/);
     const mathCount = (html.match(/<math /g) || []).length;
-    assert.ok(mathCount >= 7, `fórmulas MathML: ${mathCount}`);
+    assert.ok(mathCount >= 11, `fórmulas MathML: ${mathCount}`);
     assert.match(html, /data-i18n="eqScope"/);
     assert.match(html, /viewport/);
+});
+
+test('index.html: controles de F3 (vista, vórtices, imprimir, agitador) con ids únicos', () => {
+    for (const id of ['viewSelect', 'chkVortices', 'chargeSelect', 'btnImprint', 'chkStir', 'stirAmp', 'stirRadius', 'stirOmega', 'statVort', 'statLz']) {
+        assert.strictEqual((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `id="${id}"`);
+    }
+    const all = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+    assert.strictEqual(new Set(all).size, all.length, 'ids duplicados en index.html');
+    assert.match(html, /<option value="phase" data-i18n="optViewPhase">/);
 });
 
 test('index.html: carga los scripts en orden y existen todos los ids que usa app.js', () => {

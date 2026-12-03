@@ -14,6 +14,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
  * fundamental).
  *
  * Todas las magnitudes son por partícula (ψ normalizada a 1).
+ *
+ * Vórtices (ħ/m = 1): la velocidad es v = ∇θ con ψ = √ρ·e^{iθ}, y como ψ es univaluada
+ * la circulación ∮v·dl = 2π·n con n entero. Se detectan por enrollamiento de fase en cada
+ * celda de la malla. Un agitador gaussiano giratorio V_stir(x,y,t) actúa solo en tiempo real.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./fft.js'));
@@ -32,6 +36,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         const radius = Math.sqrt(2 * mu);
         return { mu, radius, meanR2: radius * radius / 3, energy: 2 * mu / 3 };
     }
+
+    const TWO_PI = 2 * Math.PI;
+
+    /** Diferencia de fase envuelta a (-π, π]. */
+    function wrapPhase(d) { return d - TWO_PI * Math.round(d / TWO_PI); }
 
     /**
      * Crea una simulación.
@@ -78,6 +87,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         const plan = FFT.createPlan2D(N);
         let kinCache = { key: '', re: null, im: null };
         const relaxOld = { re: null, im: null };
+        const vExtra = new Float64Array(size);   // potencial del agitador en el instante actual
+        let stir = null;                          // {amp, width, radius, omega, theta0}
+        let dxRe = null, dxIm = null, dyRe = null, dyIm = null;   // derivadas espectrales (perezosas)
+        const kd = new Float64Array(N);           // k para derivar (sin el modo de Nyquist)
+        for (let i = 0; i < N; i++) kd[i] = i === N / 2 ? 0 : kv[i];
+        const gx = new Float64Array(N), gy = new Float64Array(N);
 
         const sim = {
             N, L, g, dx, x, V, K2, psiRe, psiIm,
@@ -178,7 +193,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                         const f = 1 / Math.sqrt(e2 + g * rho0 * q);
                         psiRe[i] = re * f; psiIm[i] = im * f;
                     } else {
-                        const veff = V[i] + g * (re * re + im * im);
+                        const veff = V[i] + vExtra[i] + g * (re * re + im * im);
                         const c = Math.cos(veff * h), s = -Math.sin(veff * h);
                         psiRe[i] = re * c - im * s;
                         psiIm[i] = re * s + im * c;
@@ -188,6 +203,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
             /** Un paso de tiempo real (Strang, unitario). */
             step(dt) {
+                if (stir) sim._fillStirrer(sim.t + 0.5 * dt);   // V_stir en el punto medio del paso
                 sim._potentialHalf(dt, false, 0);
                 sim._kinetic(dt, false);
                 sim._potentialHalf(dt, false, 0);
@@ -217,7 +233,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             /**
              * Energías por partícula (dividiendo por la norma):
              *   kinetic = ∫ ½|∇ψ|²,  potential = ∫ V|ψ|²,  interaction = ∫ (g/2)|ψ|⁴,
-             *   energy = suma de las tres,  mu = kinetic + potential + 2·interaction.
+             *   stirrer = ∫ V_stir(t)|ψ|² (0 sin agitador),
+             *   energy = suma de las cuatro,  mu = kinetic + potential + stirrer + 2·interaction.
              */
             energies() {
                 const n0 = sim.norm();
@@ -234,10 +251,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 }
                 const potential = pot * dA / n0;
                 const interaction = 0.5 * g * int4 * dA / (n0 * n0);
+                let stirrer = 0;
+                if (stir) {
+                    sim._fillStirrer(sim.t);
+                    let st = 0;
+                    for (let i = 0; i < size; i++) st += vExtra[i] * (psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i]);
+                    stirrer = st * dA / n0;
+                }
                 return {
-                    kinetic, potential, interaction,
-                    energy: kinetic + potential + interaction,
-                    mu: kinetic + potential + 2 * interaction
+                    kinetic, potential, interaction, stirrer,
+                    energy: kinetic + potential + interaction + stirrer,
+                    mu: kinetic + potential + stirrer + 2 * interaction
                 };
             },
 
@@ -245,6 +269,139 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             meanR2() {
                 let s = 0;
                 for (let i = 0; i < size; i++) s += R2[i] * (psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i]);
+                return s * dA / sim.norm();
+            },
+
+            // ------------------------------------------------------------ agitador
+            /**
+             * Agitador gaussiano V_stir = amp·exp(-|r - r_c(t)|²/(2w²)) con r_c(t) = radius·(cos θ, sin θ),
+             * θ = θ₀ + omega·t. Solo actúa en tiempo real (el tiempo imaginario lo ignora).
+             * setStirrer(null) lo quita. amp ≥ 0, width > 0, radius ≥ 0.
+             */
+            setStirrer(o) {
+                if (o === null || o === undefined || !(o.amp > 0)) { stir = null; vExtra.fill(0); return; }
+                const width = o.width === undefined ? 0.5 : o.width;
+                const radius = o.radius === undefined ? 2 : o.radius;
+                if (!(width > 0) || !(radius >= 0) || !Number.isFinite(o.amp)) throw new RangeError('agitador no válido');
+                stir = { amp: o.amp, width, radius, omega: o.omega || 0, theta0: o.theta0 || 0 };
+                sim._fillStirrer(sim.t);
+            },
+
+            /** Centro del agitador en el instante t (o null si no hay agitador). */
+            stirrerCenter(time) {
+                if (!stir) return null;
+                const th = stir.theta0 + stir.omega * (time === undefined ? sim.t : time);
+                return { x: stir.radius * Math.cos(th), y: stir.radius * Math.sin(th), width: stir.width };
+            },
+
+            _fillStirrer(time) {
+                const c = sim.stirrerCenter(time), w2 = 2 * stir.width * stir.width;
+                for (let i = 0; i < N; i++) {
+                    gx[i] = Math.exp(-((x[i] - c.x) ** 2) / w2);
+                    gy[i] = Math.exp(-((x[i] - c.y) ** 2) / w2);
+                }
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) vExtra[j * N + i] = stir.amp * gx[i] * gy[j];
+            },
+
+            // ------------------------------------------------------------ vórtices
+            /**
+             * Imprime un vórtice de carga entera `charge` en (x0, y0): ψ → ψ·f(d)·e^{i·charge·φ},
+             * con f = (d/√(d²+ξ²))^|charge| para vaciar el núcleo (ξ = core, 0.5 por defecto). Renormaliza.
+             */
+            imprintVortex(x0, y0, charge, core) {
+                if (!Number.isInteger(charge) || charge === 0) throw new RangeError('la carga debe ser un entero no nulo');
+                const xi2 = (core === undefined ? 0.5 : core) ** 2, m = Math.abs(charge);
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                    const ddx = x[i] - x0, ddy = x[j] - y0, d2 = ddx * ddx + ddy * ddy;
+                    const f = Math.pow(d2 / (d2 + xi2), m / 2);
+                    const ph = charge * Math.atan2(ddy, ddx), c = Math.cos(ph), sn = Math.sin(ph);
+                    const idx = j * N + i, re = psiRe[idx], im = psiIm[idx];
+                    psiRe[idx] = f * (re * c - im * sn);
+                    psiIm[idx] = f * (re * sn + im * c);
+                }
+                sim.normalize();
+                sim._mu = null;
+            },
+
+            /**
+             * Enrollamiento de fase sobre el rectángulo de la malla de esquinas (i0,j0)–(i1,j1), recorrido
+             * en sentido antihorario: Σ de diferencias de fase envueltas / 2π. Con la malla suficientemente
+             * fina (salto de fase < π entre vecinos) es el entero n = Σ cargas encerradas. Se devuelve sin redondear.
+             */
+            windingRect(i0, j0, i1, j1) {
+                if (!(i1 > i0 && j1 > j0 && i0 >= 0 && j0 >= 0 && i1 < N && j1 < N)) throw new RangeError('rectángulo no válido');
+                const ph = (i, j) => Math.atan2(psiIm[j * N + i], psiRe[j * N + i]);
+                let sum = 0, prev = ph(i0, j0), cur;
+                for (let i = i0 + 1; i <= i1; i++) { cur = ph(i, j0); sum += wrapPhase(cur - prev); prev = cur; }
+                for (let j = j0 + 1; j <= j1; j++) { cur = ph(i1, j); sum += wrapPhase(cur - prev); prev = cur; }
+                for (let i = i1 - 1; i >= i0; i--) { cur = ph(i, j1); sum += wrapPhase(cur - prev); prev = cur; }
+                for (let j = j1 - 1; j >= j0; j--) { cur = ph(i0, j); sum += wrapPhase(cur - prev); prev = cur; }
+                return sum / TWO_PI;
+            },
+
+            /**
+             * Detecta vórtices: celdas cuyo enrollamiento de fase no es 0. Devuelve [{x, y, charge}] con la posición
+             * en el centro de la celda (precisión ±dx/2). Se ignoran las celdas donde el máximo de la densidad en el
+             * entorno 6×6 es < minDensity·ρ_max (fase sin sentido en el vacío); minDensity = 0.1 por defecto.
+             * Limitación: dentro de una celda la fase envuelta solo distingue con fiabilidad |carga| ≤ 1; una carga
+             * ≥ 2 concentrada en una celda se subestima (usa windingRect sobre un rectángulo mayor para contarla).
+             */
+            findVortices(o) {
+                const minDensity = o && o.minDensity !== undefined ? o.minDensity : 0.1;
+                let rmax = 0;
+                const rho = new Float64Array(size);
+                for (let i = 0; i < size; i++) { rho[i] = psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i]; if (rho[i] > rmax) rmax = rho[i]; }
+                const out = [];
+                const ph = (i, j) => Math.atan2(psiIm[j * N + i], psiRe[j * N + i]);
+                for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+                    const a = ph(i, j), b = ph(i + 1, j), c = ph(i + 1, j + 1), d = ph(i, j + 1);
+                    const w = Math.round((wrapPhase(b - a) + wrapPhase(c - b) + wrapPhase(d - c) + wrapPhase(a - d)) / TWO_PI);
+                    if (w === 0) continue;
+                    let m = 0;
+                    for (let jj = Math.max(j - 2, 0); jj <= Math.min(j + 3, N - 1); jj++)
+                        for (let ii = Math.max(i - 2, 0); ii <= Math.min(i + 3, N - 1); ii++) if (rho[jj * N + ii] > m) m = rho[jj * N + ii];
+                    if (m >= minDensity * rmax) out.push({ x: 0.5 * (x[i] + x[i + 1]), y: 0.5 * (x[j] + x[j + 1]), charge: w });
+                }
+                return out;
+            },
+
+            _derivatives() {
+                if (dxRe === null) { dxRe = new Float64Array(size); dxIm = new Float64Array(size); dyRe = new Float64Array(size); dyIm = new Float64Array(size); }
+                wRe.set(psiRe); wIm.set(psiIm);
+                FFT.transform2D(plan, wRe, wIm, false);
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                    const idx = j * N + i, re = wRe[idx], im = wIm[idx];
+                    // ∂/∂x → i·kx·ψ̂ ; ∂/∂y → i·ky·ψ̂
+                    dxRe[idx] = -kd[i] * im; dxIm[idx] = kd[i] * re;
+                    dyRe[idx] = -kd[j] * im; dyIm[idx] = kd[j] * re;
+                }
+                FFT.transform2D(plan, dxRe, dxIm, true);
+                FFT.transform2D(plan, dyRe, dyIm, true);
+            },
+
+            /** Campo de velocidad v = Im(ψ*∇ψ)/|ψ|² (ħ/m = 1) en vxOut, vyOut; 0 donde |ψ|² es despreciable. */
+            velocity(vxOut, vyOut) {
+                sim._derivatives();
+                let rmax = 0;
+                for (let i = 0; i < size; i++) { const r = psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i]; if (r > rmax) rmax = r; }
+                const floor = 1e-10 * rmax;
+                for (let i = 0; i < size; i++) {
+                    const rho = psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i];
+                    if (rho <= floor) { vxOut[i] = 0; vyOut[i] = 0; continue; }
+                    vxOut[i] = (psiRe[i] * dxIm[i] - psiIm[i] * dxRe[i]) / rho;
+                    vyOut[i] = (psiRe[i] * dyIm[i] - psiIm[i] * dyRe[i]) / rho;
+                }
+            },
+
+            /** ⟨L_z⟩ por partícula = ∫ Im[ψ*(x ∂yψ - y ∂xψ)] / ∫|ψ|²  (ħ = 1). */
+            angularMomentum() {
+                sim._derivatives();
+                let s = 0;
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                    const idx = j * N + i;
+                    const aRe = x[i] * dyRe[idx] - x[j] * dxRe[idx], aIm = x[i] * dyIm[idx] - x[j] * dxIm[idx];
+                    s += psiRe[idx] * aIm - psiIm[idx] * aRe;
+                }
                 return s * dA / sim.norm();
             },
 

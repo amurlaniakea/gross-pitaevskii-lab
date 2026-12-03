@@ -42,6 +42,32 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 <input type="range" id="speedSlider" min="1" max="10" step="1" value="4">
             </div>
 
+            <div class="control-group">
+                <label for="viewSelect" data-i18n="lblView">Vista</label>
+                <select id="viewSelect">
+                    <option value="density" data-i18n="optViewDensity">Densidad</option>
+                    <option value="phase" data-i18n="optViewPhase">Fase</option>
+                </select>
+                <label class="check"><input type="checkbox" id="chkVortices" checked> <span data-i18n="lblMarkVortices">Marcar vórtices</span></label>
+            </div>
+            <div class="control-group">
+                <label for="chargeSelect" data-i18n="lblCharge">Carga del vórtice a imprimir</label>
+                <select id="chargeSelect">
+                    <option value="1">+1</option>
+                    <option value="-1">−1</option>
+                </select>
+                <button type="button" id="btnImprint" data-i18n="btnImprint">Imprimir vórtice (clic en el lienzo)</button>
+            </div>
+            <div class="control-group">
+                <label class="check"><input type="checkbox" id="chkStir"> <span data-i18n="lblStirrer">Agitador giratorio</span></label>
+                <label for="stirAmp"><span data-i18n="lblStirAmp">Amplitud</span>: <span id="stirAmpVal" class="stat-val">4</span></label>
+                <input type="range" id="stirAmp" min="0" max="10" step="0.5" value="4">
+                <label for="stirRadius"><span data-i18n="lblStirRadius">Radio de la órbita</span>: <span id="stirRadiusVal" class="stat-val">1.5</span></label>
+                <input type="range" id="stirRadius" min="0" max="4" step="0.1" value="1.5">
+                <label for="stirOmega"><span data-i18n="lblStirOmega">Velocidad angular Ω</span>: <span id="stirOmegaVal" class="stat-val">0.8</span></label>
+                <input type="range" id="stirOmega" min="-2" max="2" step="0.1" value="0.8">
+            </div>
+
             <div class="buttons">
                 <button type="button" id="btnGround" data-i18n="btnGround">Estado fundamental</button>
                 <button type="button" id="btnPlay" data-i18n="btnPlay">Reproducir</button>
@@ -55,6 +81,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 <div><span data-i18n="statE">E por partícula</span> = <span id="statE" class="stat-val">0</span></div>
                 <div><span data-i18n="statMu">μ</span> = <span id="statMu" class="stat-val">0</span></div>
                 <div><span data-i18n="statR2">⟨r²⟩</span> = <span id="statR2" class="stat-val">0</span></div>
+                <div><span data-i18n="statVort">Vórtices (carga neta)</span> = <span id="statVort" class="stat-val">0</span></div>
+                <div><span data-i18n="statLz">⟨L_z⟩</span> = <span id="statLz" class="stat-val">0</span></div>
             </div>
 
             <details id="panelData">
@@ -93,6 +121,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                     <div class="eq-box">
                         <div class="eq-name" data-i18n="eqNameBr">Modo de respiración (frecuencia 2ω)</div>
                         <div class="eq-formula"><math display="block"><mfrac><mrow><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><mo stretchy="false">⟩</mo></mrow><mrow><mi>d</mi><msup><mi>t</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mo>−</mo><mn>4</mn><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><mo stretchy="false">⟩</mo><mo>+</mo><mn>4</mn><mi>E</mi></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameVel">Velocidad y circulación cuantizada</div>
+                        <div class="eq-formula"><math display="block"><mi>v</mi><mo>=</mo><mo>∇</mo><mi>θ</mi><mo>=</mo><mfrac><mrow><mi>Im</mi><mo stretchy="false">(</mo><msup><mi>ψ</mi><mo>*</mo></msup><mo>∇</mo><mi>ψ</mi><mo stretchy="false">)</mo></mrow><msup><mrow><mo>|</mo><mi>ψ</mi><mo>|</mo></mrow><mn>2</mn></msup></mfrac></math><math display="block"><mo>∮</mo><mi>v</mi><mo>·</mo><mi>dl</mi><mo>=</mo><mn>2</mn><mi>π</mi><mi>n</mi><mo>,</mo><mspace width="1em"/><mi>n</mi><mo>∈</mo><mi mathvariant="double-struck">ℤ</mi></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameWind">Detección: enrollamiento de fase por celda</div>
+                        <div class="eq-formula"><math display="block"><mi>n</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mn>2</mn><mi>π</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>c</mi><mo>∈</mo><mo>∂</mo><mi>□</mi></mrow></munder><mi>wrap</mi><mo stretchy="false">(</mo><mi>Δθ</mi><mo stretchy="false">)</mo><mo>,</mo><mspace width="1em"/><mi>wrap</mi><mo stretchy="false">(</mo><mi>Δθ</mi><mo stretchy="false">)</mo><mo>∈</mo><mo stretchy="false">(</mo><mo>−</mo><mi>π</mi><mo>,</mo><mi>π</mi><mo stretchy="false">]</mo></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameStir">Agitador gaussiano giratorio</div>
+                        <div class="eq-formula"><math display="block"><msub><mi>V</mi><mi>stir</mi></msub><mo>=</mo><mi>A</mi><mspace width="0.2em"/><msup><mi>e</mi><mrow><mo>−</mo><msup><mrow><mo>|</mo><mi mathvariant="bold">r</mi><mo>−</mo><msub><mi mathvariant="bold">r</mi><mi>c</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>|</mo></mrow><mn>2</mn></msup><mo>/</mo><mo stretchy="false">(</mo><mn>2</mn><msup><mi>w</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow></msup><mo>,</mo><mspace width="1em"/><msub><mi mathvariant="bold">r</mi><mi>c</mi></msub><mo>=</mo><mi>R</mi><mo stretchy="false">(</mo><mi>cos</mi><mi>Ω</mi><mi>t</mi><mo>,</mo><mi>sin</mi><mi>Ω</mi><mi>t</mi><mo stretchy="false">)</mo></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameRot">Sistema rotante (cantidad conservada)</div>
+                        <div class="eq-formula"><math display="block"><mi>J</mi><mo>=</mo><mi>E</mi><mo>−</mo><mi>Ω</mi><mo stretchy="false">⟨</mo><msub><mi>L</mi><mi>z</mi></msub><mo stretchy="false">⟩</mo><mo>=</mo><mtext>cte.</mtext></math></div>
                     </div>
                 </div>
             </details>
