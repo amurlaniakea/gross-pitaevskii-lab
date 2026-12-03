@@ -1,0 +1,23 @@
+/*
+SPDX-FileCopyrightText: 2026 Pedro Sordo Martínez <amurlaniakea@gmail.com>
+SPDX-License-Identifier: AGPL-3.0-or-later
+*/
+* { box-sizing: border-box; }
+body { background: #0b0f19; color: #e2e8f0; font-family: monospace; margin: 0; padding: 20px; }
+.motto-bar { text-align: center; color: #94a3b8; font-size: 0.9rem; padding-bottom: 15px; border-bottom: 1px solid #1e293b; margin-bottom: 15px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #1e293b; padding-bottom: 10px; margin-bottom: 20px; }
+h1 { font-size: 1.3rem; margin: 0; }
+select { background: #000; color: #e2e8f0; border: 1px solid #334155; padding: 4px 8px; font-family: monospace; border-radius: 4px; cursor: pointer; }
+select:focus { border-color: #22c55e; outline: none; }
+.card { background: #020617; border: 1px solid #1e293b; border-radius: 4px; padding: 15px; margin-bottom: 20px; text-align: left; line-height: 1.5; max-width: 760px; }
+.card h2 { font-size: 0.9rem; color: #38bdf8; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 1px; }
+.card p { margin: 0 0 10px 0; color: #cbd5e1; }
+a { color: #38bdf8; }
+footer { margin-top: 40px; border-top: 1px solid #1e293b; padding-top: 10px; text-align: center; font-size: 0.8rem; }
+.brand { font-weight: bold; margin-bottom: 4px; }
+.mago { color: #22c55e; }
+.spain { color: #ef4444; }
+@media (max-width: 900px) {
+    body { padding: 12px; }
+    header { flex-direction: column; align-items: flex-start; }
+}

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Si utilizas este laboratorio educativo, por favor cítalo como se muestra a continuación."
+authors:
+  - family-names: "Sordo Martínez"
+    given-names: "Pedro"
+    email: "amurlaniakea@gmail.com"
+title: "gross-pitaevskii-lab"
+abstract: "Simulador 2D de la ecuación de Gross-Pitaevskii en unidades adimensionales, con integración split-step por FFT, sin dependencias."
+license: "AGPL-3.0-or-later"
+repository-code: "https://github.com/amurlaniakea/gross-pitaevskii-lab"
+url: "https://amurlaniakea.github.io/gross-pitaevskii-lab/"
+keywords:
+  - gross-pitaevskii
+  - bose-einstein-condensation
+  - split-step-fourier
+  - quantum-mechanics

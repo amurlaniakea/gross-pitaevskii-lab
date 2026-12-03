@@ -1,0 +1,90 @@
+/*
+SPDX-FileCopyrightText: 2026 Pedro Sordo Martínez <amurlaniakea@gmail.com>
+SPDX-License-Identifier: AGPL-3.0-or-later
+*/
+// Pruebas del estándar de repo (no de física): leen los archivos reales del proyecto.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { i18n } = require('../js/app.js');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+function listFiles(dir, out) {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+        if (e.name === '.git' || e.name === 'node_modules') continue;
+        const rel = path.join(dir, e.name);
+        if (e.isDirectory()) listFiles(rel, out); else out.push(rel);
+    }
+    return out;
+}
+
+test('i18n: ES, EN y FR tienen las mismas claves y ninguna cadena vacía', () => {
+    const base = Object.keys(i18n.es).sort();
+    for (const lang of ['en', 'fr']) assert.deepStrictEqual(Object.keys(i18n[lang]).sort(), base, `claves distintas en ${lang}`);
+    for (const lang of Object.keys(i18n))
+        for (const [k, v] of Object.entries(i18n[lang])) assert.ok(typeof v === 'string' && v.trim(), `${lang}.${k} vacía`);
+});
+
+test('index.html: cada data-i18n existe en el diccionario y hay selector ES/EN/FR', () => {
+    const html = read('index.html');
+    const keys = [...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(keys.length > 0);
+    for (const k of keys) assert.ok(k in i18n.es, `falta la clave ${k}`);
+    for (const l of ['es', 'en', 'fr']) assert.match(html, new RegExp(`<option value="${l}">`));
+    assert.match(html, /<span class="mago">MagoPredator<\/span> <span class="spain">SPAIN<\/span>/);
+});
+
+test('cabecera SPDX con copyright «Pedro Sordo Martínez» en cada archivo de código', () => {
+    const files = listFiles('.', []).filter((f) => /\.(js|css|html|yml)$/.test(f));
+    assert.ok(files.length >= 5);
+    for (const f of files) {
+        const head = read(f).slice(0, 400);
+        assert.match(head, /SPDX-FileCopyrightText: 2026 Pedro Sordo Martínez <amurlaniakea@gmail\.com>/, `${f}: copyright`);
+        assert.match(head, /SPDX-License-Identifier: AGPL-3\.0-or-later/, `${f}: licencia`);
+    }
+});
+
+test('LICENSE es la AGPL-3.0 completa y .nojekyll existe', () => {
+    assert.match(read('LICENSE'), /GNU AFFERO GENERAL PUBLIC LICENSE/);
+    assert.ok(fs.existsSync(path.join(ROOT, '.nojekyll')));
+});
+
+test('CITATION.cff: claves obligatorias, sin duplicados y URLs completas', () => {
+    const cff = read('CITATION.cff');
+    const top = [...cff.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]);
+    assert.strictEqual(new Set(top).size, top.length, 'claves duplicadas');
+    for (const k of ['cff-version', 'message', 'authors', 'title', 'license']) assert.ok(top.includes(k), `falta ${k}`);
+    assert.match(cff, /license: "AGPL-3\.0-or-later"/);
+    for (const [, url] of cff.matchAll(/"(https?:\/\/[^"]+)"/g)) {
+        const u = new URL(url);
+        assert.ok(u.pathname.length > 1, `URL truncada al dominio: ${url}`);
+    }
+});
+
+test('README: URLs con ruta, copyright con tilde, BibTeX sin {\\\'i}', () => {
+    const md = read('README.md');
+    assert.match(md, /© 2026 Pedro Sordo Martínez/);
+    assert.doesNotMatch(md, /\{\\'i\}/);
+    for (const [, url] of md.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) assert.ok(new URL(url).pathname.length > 1, `URL truncada: ${url}`);
+});
+
+test('CI: tres jobs test (Node 20 y 22) → build → deploy, permisos solo en deploy', () => {
+    const y = read('.github/workflows/pages.yml');
+    const jobs = y.slice(y.indexOf('\njobs:'));
+    assert.deepStrictEqual([...jobs.matchAll(/^  ([a-z]+):$/gm)].map((m) => m[1]), ['test', 'build', 'deploy']);
+    assert.match(y, /node-version: \[20, 22\]/);
+    assert.match(y, /node --test tests\/\*\.test\.js/);
+    assert.match(y, /needs: test/);
+    assert.match(y, /needs: build/);
+    const head = y.slice(0, y.indexOf('\njobs:'));
+    assert.match(head, /permissions:\n  contents: read/);
+    assert.doesNotMatch(head, /pages: write|id-token/);
+    const deploy = jobs.slice(jobs.indexOf('\n  deploy:'));
+    assert.match(deploy, /pages: write/);
+    assert.match(deploy, /id-token: write/);
+    assert.match(deploy, /name: github-pages/);
+    assert.doesNotMatch(jobs.slice(0, jobs.indexOf('\n  deploy:')), /pages: write|id-token/);
+});
