@@ -5,6 +5,8 @@ authors:
     given-names: "Pedro"
     email: "amurlaniakea@gmail.com"
 title: "gross-pitaevskii-lab"
+version: "0.1.0"
+date-released: 2026-12-04
 abstract: "Simulador 2D de la ecuación de Gross-Pitaevskii en unidades adimensionales, con integración split-step por FFT, sin dependencias."
 license: "AGPL-3.0-or-later"
 repository-code: "https://github.com/amurlaniakea/gross-pitaevskii-lab"

@@ -4,7 +4,7 @@
 
 Simulador dinámico de la **ecuación de Gross-Pitaevskii (GPE) en 2D**, en unidades adimensionales, con integración split-step por FFT y **cero dependencias**. Es el repositorio gemelo de [bose-einstein-lab](https://github.com/amurlaniakea/bose-einstein-lab), que se queda como visualización didáctica y no incluye la GPE.
 
-> **Estado: Fase 4 (expansión libre e interferencia).** Núcleo numérico verificado (F1), interfaz (F2), vórtices con agitador (F3) y expansión libre con interferencia de dos condensados (F4), en ES/EN/FR. Falta la release v0.1.0 con su DOI (F5).
+> **Estado: versión 0.1.0 (Fases 1 a 4 completas).** Núcleo numérico verificado, interfaz interactiva, vórtices cuantizados con agitador y expansión libre con interferencia de dos condensados, en ES/EN/FR. El DOI de Zenodo se añade tras publicar la release.
 
 ## 🚀 Demostración
 
@@ -64,7 +64,7 @@ La página muestra la densidad $|\psi|^2$ en un canvas y tiene un panel izquierd
 
 La animación usa **paso fijo**: $\Delta t = 0.004$ y 60 ticks por segundo, independientes de la frecuencia de la pantalla (un planificador con acumulador, en `js/stepper.js`, comprobado con 30, 60, 75, 120, 144 y 240 Hz). Las ecuaciones van en MathML dentro de un plegable, con un aviso de cuáles usa este laboratorio y cuáles viven en bose-einstein-lab.
 
-**Qué está probado y qué no.** La lógica de la interfaz (paso fijo, mapas de color y de fase, conversión lienzo-plano, textos, estructura del HTML) tiene pruebas automáticas, y el arranque, los idiomas, el cambio de malla, imprimir vórtices, la vista de fase y el agitador se ejercitaron en un DOM simulado (jsdom). No se ha probado el renderizado en un navegador real, ni el diseño a 390 px.
+**Qué está probado y qué no.** La lógica de la interfaz (paso fijo, mapas de color y de fase, conversión lienzo-plano, textos, estructura del HTML) tiene pruebas automáticas, y el arranque, los idiomas, el cambio de malla, imprimir vórtices, la vista de fase y el agitador se ejercitaron en un DOM simulado (jsdom). El renderizado lo ha revisado el autor a mano en un navegador; no hay pruebas automáticas de renderizado ni del diseño móvil.
 
 ## 🌀 Vórtices (Fase 3)
 
@@ -137,9 +137,9 @@ La referencia exacta (gaussiana libre $f(u,t) = e^{-u^2/(2(\sigma^2 + it))}/\sqr
 
 1. **F1** núcleo (FFT, split-step, tiempo imaginario), pruebas y estándar de repo *(hecha)*.
 2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha)*.
-3. **F3** vórtices cuantizados *(hecha, pendiente de revisión visual)*.
-4. **F4** expansión libre e interferencia de dos condensados *(hecha, pendiente de revisión visual)*.
-5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab.
+3. **F3** vórtices cuantizados *(hecha)*.
+4. **F4** expansión libre e interferencia de dos condensados *(hecha)*.
+5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab *(en curso)*.
 
 ## 📦 Ejecutarlo en local
 
@@ -172,7 +172,11 @@ node --test tests/*.test.js
 
 ## ✏️ Cómo Citar
 
-Aún no hay release ni DOI. Mientras tanto, usa el archivo `CITATION.cff`.
+Versión 0.1.0. El DOI de Zenodo se añadirá tras publicar la release; mientras tanto usa el archivo `CITATION.cff` o esta referencia:
+
+```text
+Sordo Martínez, P. (2026). gross-pitaevskii-lab (Versión 0.1.0). Repositorio de código abierto. https://github.com/amurlaniakea/gross-pitaevskii-lab
+```
 
 ## 📄 Licencia
 

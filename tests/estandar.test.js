@@ -88,3 +88,16 @@ test('CI: tres jobs test (Node 20 y 22) → build → deploy, permisos solo en d
     assert.match(deploy, /name: github-pages/);
     assert.doesNotMatch(jobs.slice(0, jobs.indexOf('\n  deploy:')), /pages: write|id-token/);
 });
+
+test('versión: CITATION.cff y package.json coinciden, es semver y la fecha de la release es ISO válida', () => {
+    const cff = read('CITATION.cff');
+    const pkg = JSON.parse(read('package.json'));
+    const v = cff.match(/^version: "([^"]+)"$/m);
+    assert.ok(v, 'falta version en CITATION.cff');
+    assert.match(v[1], /^\d+\.\d+\.\d+$/);
+    assert.strictEqual(pkg.version, v[1], 'package.json y CITATION.cff deben tener la misma versión');
+    const d = cff.match(/^date-released: (\d{4}-\d{2}-\d{2})$/m);
+    assert.ok(d, 'falta date-released (AAAA-MM-DD) sin comillas en CITATION.cff');
+    assert.strictEqual(new Date(d[1] + 'T00:00:00Z').toISOString().slice(0, 10), d[1], 'fecha inexistente');
+    assert.match(read('README.md'), new RegExp(`Versión ${v[1].replace(/\./g, '\\.')}`), 'el README debe citar la versión');
+});

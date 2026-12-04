@@ -1,6 +1,6 @@
 {
   "name": "gross-pitaevskii-lab",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Simulador 2D de la ecuación de Gross-Pitaevskii (split-step FFT), sin dependencias, ES/EN/FR",
   "private": true,
   "license": "AGPL-3.0-or-later",
