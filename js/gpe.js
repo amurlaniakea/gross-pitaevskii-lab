@@ -15,6 +15,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
  *
  * Todas las magnitudes son por partícula (ψ normalizada a 1).
  *
+ * Expansión libre: setTrap(false) apaga la trampa armónica en tiempo real; con la trampa apagada y
+ * contacto 2D, ⟨r²⟩(t) = ⟨r²⟩₀ + ⟨r²⟩'₀·t + 2E·t² (E conservada). Interferencia: setTwoClouds.
+ *
  * Vórtices (ħ/m = 1): la velocidad es v = ∇θ con ψ = √ρ·e^{iθ}, y como ψ es univaluada
  * la circulación ∮v·dl = 2π·n con n entero. Se detectan por enrollamiento de fase en cada
  * celda de la malla. Un agitador gaussiano giratorio V_stir(x,y,t) actúa solo en tiempo real.
@@ -89,6 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         const relaxOld = { re: null, im: null };
         const vExtra = new Float64Array(size);   // potencial del agitador en el instante actual
         let stir = null;                          // {amp, width, radius, omega, theta0}
+        let trapOn = true;                        // trampa armónica encendida (solo afecta al tiempo real)
         let dxRe = null, dxIm = null, dyRe = null, dyIm = null;   // derivadas espectrales (perezosas)
         const kd = new Float64Array(N);           // k para derivar (sin el modo de Nyquist)
         for (let i = 0; i < N; i++) kd[i] = i === N / 2 ? 0 : kv[i];
@@ -97,6 +101,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         const sim = {
             N, L, g, dx, x, V, K2, psiRe, psiIm,
             t: 0,
+            trapOn: true,
             _mu: null,   // estimación del potencial químico para el tiempo imaginario
 
             /** Cambia la interacción g ≥ 0 sin tocar ψ (un cambio brusco = «quench»). */
@@ -178,7 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             },
 
             _potentialHalf(dt, imaginary, mu) {
-                const h = 0.5 * dt;
+                const h = 0.5 * dt, vt = trapOn ? 1 : 0;
                 for (let i = 0; i < size; i++) {
                     const re = psiRe[i], im = psiIm[i];
                     if (imaginary) {
@@ -193,7 +198,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                         const f = 1 / Math.sqrt(e2 + g * rho0 * q);
                         psiRe[i] = re * f; psiIm[i] = im * f;
                     } else {
-                        const veff = V[i] + vExtra[i] + g * (re * re + im * im);
+                        const veff = vt * V[i] + vExtra[i] + g * (re * re + im * im);
                         const c = Math.cos(veff * h), s = -Math.sin(veff * h);
                         psiRe[i] = re * c - im * s;
                         psiIm[i] = re * s + im * c;
@@ -246,7 +251,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 let pot = 0, int4 = 0;
                 for (let i = 0; i < size; i++) {
                     const rho = psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i];
-                    pot += V[i] * rho;
+                    pot += (trapOn ? V[i] : 0) * rho;
                     int4 += rho * rho;
                 }
                 const potential = pot * dA / n0;
@@ -270,6 +275,55 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 let s = 0;
                 for (let i = 0; i < size; i++) s += R2[i] * (psiRe[i] * psiRe[i] + psiIm[i] * psiIm[i]);
                 return s * dA / sim.norm();
+            },
+
+            // ------------------------------------------------------------ trampa, expansión e interferencia
+            /**
+             * Enciende o apaga la trampa armónica V = ½r². Solo afecta al tiempo real y a la energía potencial;
+             * el tiempo imaginario (estado fundamental) usa siempre la trampa.
+             */
+            setTrap(on) {
+                trapOn = !!on;
+                sim.trapOn = trapOn;
+                sim._mu = null;
+            },
+
+            /**
+             * Fracción de la norma en el marco exterior de la caja (|x| o |y| > L/2 - margin; margin = L/8 por
+             * defecto). La caja es periódica: si esta fracción deja de ser despreciable, las imágenes interfieren
+             * y el resultado ya no representa un condensado libre.
+             */
+            edgeFraction(margin) {
+                const m = margin === undefined ? L / 8 : margin, lim = L / 2 - m;
+                let edge = 0, total = 0;
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                    const idx = j * N + i, rho = psiRe[idx] * psiRe[idx] + psiIm[idx] * psiIm[idx];
+                    total += rho;
+                    if (Math.abs(x[i]) > lim || Math.abs(x[j]) > lim) edge += rho;
+                }
+                return edge / total;
+            },
+
+            /**
+             * Dos nubes gaussianas centradas en (±separation/2, 0), cada una ∝ exp(-r²/(2σ²)), con fase relativa
+             * `phase`: ψ = G(x - x₀) + e^{i·phase}·G(x + x₀). Se normaliza. Para g = 0 y trampa apagada, en t las franjas
+             * de la densidad tienen número de onda k = separation·t/(σ⁴ + t²) (solución exacta de la gaussiana libre).
+             */
+            setTwoClouds(o) {
+                const sep = o && o.separation !== undefined ? o.separation : 6;
+                const sigma = o && o.sigma !== undefined ? o.sigma : 0.8;
+                const phase = o && o.phase !== undefined ? o.phase : 0;
+                if (!(sep >= 0) || !(sigma > 0) || !Number.isFinite(phase)) throw new RangeError('parámetros de las dos nubes no válidos');
+                const x0 = sep / 2, s2 = 2 * sigma * sigma, c = Math.cos(phase), sn = Math.sin(phase);
+                for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                    const y2 = x[j] * x[j];
+                    const a = Math.exp(-((x[i] - x0) ** 2 + y2) / s2), b = Math.exp(-((x[i] + x0) ** 2 + y2) / s2);
+                    psiRe[j * N + i] = a + b * c;
+                    psiIm[j * N + i] = b * sn;
+                }
+                sim.normalize();
+                sim.t = 0;
+                sim._mu = null;
             },
 
             // ------------------------------------------------------------ agitador

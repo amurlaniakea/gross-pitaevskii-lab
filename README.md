@@ -4,7 +4,7 @@
 
 Simulador dinámico de la **ecuación de Gross-Pitaevskii (GPE) en 2D**, en unidades adimensionales, con integración split-step por FFT y **cero dependencias**. Es el repositorio gemelo de [bose-einstein-lab](https://github.com/amurlaniakea/bose-einstein-lab), que se queda como visualización didáctica y no incluye la GPE.
 
-> **Estado: Fase 3 (vórtices cuantizados).** Núcleo numérico verificado (F1), interfaz interactiva (F2) y vórtices con agitador (F3), en ES/EN/FR. Todavía no hay expansión libre ni interferencia (F4) ni release (F5).
+> **Estado: Fase 4 (expansión libre e interferencia).** Núcleo numérico verificado (F1), interfaz (F2), vórtices con agitador (F3) y expansión libre con interferencia de dos condensados (F4), en ES/EN/FR. Falta la release v0.1.0 con su DOI (F5).
 
 ## 🚀 Demostración
 
@@ -23,7 +23,7 @@ $$
 - **Split-step Fourier de Strang**: medio paso de potencial en el espacio real, paso cinético completo en el espacio $k$ y medio paso de potencial. En tiempo real es unitario (conserva la norma hasta el error de redondeo), porque la parte local solo cambia la fase.
 - **FFT radix-2 propia** (`js/fft.js`), 1D y 2D, sin dependencias. Malla $N \times N$ con $N$ potencia de 2 (p. ej. 64 o 128), contorno periódico y caja de lado $L$ mayor que el radio de Thomas-Fermi.
 - **Tiempo imaginario** con renormalización para el estado fundamental. El paso se desplaza por el potencial químico $\mu$ dentro del paso y se resuelve de forma exacta el flujo local no lineal; con una normalización ingenua al final del paso el esquema dejaba un sesgo de primer orden en $d\tau$ sobre $\psi$ (se detectó con el virial y está cubierto por una prueba). El criterio de parada mide el cambio de $\psi$, no el de $\mu$, porque $\mu$ es estacionario en el estado fundamental y engaña.
-- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `setG`, `groundState`, `relaxChunk`, `step`, `energies`, `meanR2`, `density`, `applyBreathingKick`, `thomasFermi(g)` y, desde la Fase 3, `imprintVortex`, `findVortices`, `windingRect`, `velocity`, `angularMomentum`, `setStirrer` y `stirrerCenter`.
+- **API** (`js/gpe.js`): `createSimulation({N, L, g})`, `setGaussian`, `setG`, `groundState`, `relaxChunk`, `step`, `energies`, `meanR2`, `density`, `applyBreathingKick`, `thomasFermi(g)` y, desde la Fase 3, `imprintVortex`, `findVortices`, `windingRect`, `velocity`, `angularMomentum`, `setStirrer`, `stirrerCenter` y, desde la Fase 4, `setTrap`, `setTwoClouds` y `edgeFraction`.
 
 ## ✅ Qué se comprueba (y cómo)
 
@@ -59,6 +59,7 @@ La página muestra la densidad $|\psi|^2$ en un canvas y tiene un panel izquierd
 - **Reproducir / Pausar**: evolución en tiempo real. Si cambias $g$ con la nube formada y pulsas «Reproducir», haces un cambio brusco de la interacción y la nube respira.
 - **Patada de respiración**: multiplica $\psi$ por $e^{i\alpha r^2}$ y deja que oscile.
 - **Reiniciar**, selector de idioma (ES/EN/FR) y estadísticas en vivo (tiempo, norma, $E$, $\mu$, $\langle r^2 \rangle$, número de vórtices con su carga neta y $\langle L_z \rangle$).
+- **Liberar trampa** (expansión libre), **dos condensados** (separación y fase relativa) y perfil de densidad en $y = 0$, con aviso cuando la nube llega al borde de la caja.
 - **Vista** de densidad o de fase, marcado de vórtices (rojo $+$, azul $-$), **imprimir vórtice** de carga $\pm 1$ con un clic en el lienzo y **agitador giratorio** (amplitud, radio de la órbita y $\Omega$).
 
 La animación usa **paso fijo**: $\Delta t = 0.004$ y 60 ticks por segundo, independientes de la frecuencia de la pantalla (un planificador con acumulador, en `js/stepper.js`, comprobado con 30, 60, 75, 120, 144 y 240 Hz). Las ecuaciones van en MathML dentro de un plegable, con un aviso de cuáles usa este laboratorio y cuáles viven en bose-einstein-lab.
@@ -95,12 +96,49 @@ La conservación de $J$ es la prueba más exigente del integrador con potencial 
 
 **Qué NO se afirma.** No se da un umbral crítico de nucleación: con un obstáculo de amplitud comparable a $\mu$ el agitado no es limpio (aparecen y desaparecen pares de forma transitoria) y la prueba solo exige lo robusto (con $\Omega = \pm 0.8$ aparecen al menos 4 vórtices de carga unitaria, la carga neta y $L_z$ tienen el signo de $\Omega$ y la imagen especular es exacta). Que un vórtice impreso gire en el sentido de su circulación es una **observación de este código**, no se atribuye a una fuente. Esta simulación es 2D de campo medio y no reproduce el experimento de agitado de Madison et al. (referencias), que es 3D.
 
+## 🌊 Expansión libre e interferencia (Fase 4)
+
+La **trampa se puede apagar** (`setTrap`) y la nube se expande libremente. Con interacción de contacto en 2D y partiendo del reposo se cumple
+
+$$
+\langle r^2 \rangle (t) = \langle r^2 \rangle_0 + 2E\,t^2
+$$
+
+con $E = T + E_{int}$ conservada. Se deduce de la misma identidad de Pitaevskii y Rosch con $\omega = 0$; **no se atribuye a una fuente**, se comprueba numéricamente aquí.
+
+Con **dos condensados** (`setTwoClouds`) se preparan dos nubes gaussianas $\propto e^{-r^2/(2\sigma^2)}$ separadas una distancia $d$ y con fase relativa $\varphi$. Para $g = 0$ la solución libre es exacta y las franjas de la densidad tienen número de onda
+
+$$
+k = \frac{d\,t}{\sigma^4 + t^2}, \qquad \rho \propto 1 + \cos(kx + \varphi)
+$$
+
+Además:
+
+- **Fracción de borde** (`edgeFraction`): la caja es periódica; cuando la nube llega al borde, sus imágenes interfieren y el resultado deja de ser físico. La interfaz avisa con ⚠ cuando la fracción de norma en el marco exterior supera 0.1 %.
+- **Perfil de densidad** en $y = 0$ bajo el lienzo, para ver las franjas.
+
+### Qué se comprueba
+
+| Prueba | Referencia | Resultado medido |
+|---|---|---|
+| Ley de expansión, $g = 0$ y $g = 50$ | $\langle r^2 \rangle_0 + 2E t^2$ | error relativo < 1e-5 con la nube lejos del borde |
+| Gaussiana libre, $g = 0$ | $\langle r^2 \rangle = \sigma^2 + t^2/\sigma^2$ | error < 1e-6 |
+| Conservación en la expansión | $E$ y norma | deriva de $E$ ~ 1e-6, norma a 1e-12 |
+| Dos nubes frente a la solución exacta (gaussianas libres) | densidad punto a punto | $t = 1$: error ~ 7e-10 del máximo; $t = 2$: ~ 1e-4 en la región central |
+| Franjas | periodo $2\pi/k$ | error del periodo ~ 0.15 % |
+| Fase relativa | máximo central en $-\varphi/k$; $\varphi = \pi$ da $\rho(0) = 0$ | desplazamiento a ~ 0.02; $\rho(0) \sim 10^{-29}$ |
+| Aviso de borde | con $g = 200$ y $t = 2$ la ley deja de cumplirse | 18 % de norma en el borde y error 1.6 % |
+
+La referencia exacta (gaussiana libre $f(u,t) = e^{-u^2/(2(\sigma^2 + it))}/\sqrt{1 + it/\sigma^2}$) está escrita en el propio test, independiente del código del proyecto. Se comprobó que las pruebas fallan si se rompe la física (6 mutaciones: trampa siempre encendida en tiempo real, energía potencial que ignora la trampa, signo de la fase relativa, separación duplicada y dos formas de `edgeFraction`; una de ellas sobrevivió al principio y se cerró con una prueba de una nube pegada al borde en $y$).
+
+**Límites honestos.** La caja periódica limita el tiempo útil: con la malla de 64×64 (lado 16) las nubes llegan al borde en $t \approx 2$ a $3$; la malla de 128×128 (lado 20) da más margen. Las franjas solo tienen fórmula cerrada para $g = 0$; con $g > 0$ la interferencia se ve en la interfaz pero **no hay referencia analítica ni prueba cuantitativa**. Durante la interferencia el contador de vórtices cuenta puntos nodales de $\psi$ (pares vórtice-antivórtice), que existen también en ondas lineales.
+
 ## 🗺️ Hoja de ruta
 
 1. **F1** núcleo (FFT, split-step, tiempo imaginario), pruebas y estándar de repo *(hecha)*.
 2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha)*.
 3. **F3** vórtices cuantizados *(hecha, pendiente de revisión visual)*.
-4. **F4** expansión libre e interferencia de dos condensados.
+4. **F4** expansión libre e interferencia de dos condensados *(hecha, pendiente de revisión visual)*.
 5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab.
 
 ## 📦 Ejecutarlo en local

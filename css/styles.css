@@ -43,6 +43,9 @@ a { color: #38bdf8; font-size: 0.8rem; }
 .status { font-size: 0.85rem; color: #94a3b8; min-height: 1.4em; margin-bottom: 8px; text-align: left; align-self: stretch; }
 .canvas-container { display: flex; justify-content: center; background: #020617; border: 1px solid #1e293b; border-radius: 4px; padding: 15px; width: 100%; }
 canvas { background: #000; display: block; touch-action: manipulation; border: 1px solid #1e293b; border-radius: 2px; width: 100%; max-width: 512px; height: auto; aspect-ratio: 1 / 1; }
+.profile-container { background: #020617; border: 1px solid #1e293b; border-radius: 4px; padding: 10px 15px; width: 100%; margin-top: 10px; }
+.profile-title { font-size: 0.75rem; color: #94a3b8; margin-bottom: 6px; text-align: left; }
+#profileCanvas { width: 100%; max-width: 512px; height: auto; aspect-ratio: 512 / 120; margin: 0 auto; }
 .hint { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; text-align: left; align-self: stretch; }
 
 footer { margin-top: 40px; border-top: 1px solid #1e293b; padding-top: 10px; text-align: center; font-size: 0.8rem; }

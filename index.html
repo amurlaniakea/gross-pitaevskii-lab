@@ -68,6 +68,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 <input type="range" id="stirOmega" min="-2" max="2" step="0.1" value="0.8">
             </div>
 
+            <div class="control-group">
+                <button type="button" id="btnTrap" data-i18n="btnTrapOff">Liberar trampa</button>
+                <label for="sepSlider"><span data-i18n="lblSep">Separación</span>: <span id="sepVal" class="stat-val">6</span></label>
+                <input type="range" id="sepSlider" min="2" max="10" step="0.5" value="6">
+                <label for="phaseSlider"><span data-i18n="lblPhase">Fase relativa</span>: <span id="phaseVal" class="stat-val">0</span>°</label>
+                <input type="range" id="phaseSlider" min="0" max="360" step="15" value="0">
+                <button type="button" id="btnTwo" data-i18n="btnTwo">Dos condensados (se sueltan)</button>
+            </div>
+
             <div class="buttons">
                 <button type="button" id="btnGround" data-i18n="btnGround">Estado fundamental</button>
                 <button type="button" id="btnPlay" data-i18n="btnPlay">Reproducir</button>
@@ -83,6 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 <div><span data-i18n="statR2">⟨r²⟩</span> = <span id="statR2" class="stat-val">0</span></div>
                 <div><span data-i18n="statVort">Vórtices (carga neta)</span> = <span id="statVort" class="stat-val">0</span></div>
                 <div><span data-i18n="statLz">⟨L_z⟩</span> = <span id="statLz" class="stat-val">0</span></div>
+                <div><span data-i18n="statEdge">Norma en el borde</span> = <span id="statEdge" class="stat-val">0</span></div>
             </div>
 
             <details id="panelData">
@@ -138,6 +148,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                         <div class="eq-name" data-i18n="eqNameRot">Sistema rotante (cantidad conservada)</div>
                         <div class="eq-formula"><math display="block"><mi>J</mi><mo>=</mo><mi>E</mi><mo>−</mo><mi>Ω</mi><mo stretchy="false">⟨</mo><msub><mi>L</mi><mi>z</mi></msub><mo stretchy="false">⟩</mo><mo>=</mo><mtext>cte.</mtext></math></div>
                     </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameExp">Expansión libre desde el reposo (contacto 2D, trampa apagada)</div>
+                        <div class="eq-formula"><math display="block"><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><mo stretchy="false">⟩</mo><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">⟨</mo><msup><mi>r</mi><mn>2</mn></msup><msub><mo stretchy="false">⟩</mo><mn>0</mn></msub><mo>+</mo><mn>2</mn><mi>E</mi><msup><mi>t</mi><mn>2</mn></msup></math></div>
+                    </div>
+                    <div class="eq-box">
+                        <div class="eq-name" data-i18n="eqNameFringe">Franjas de dos nubes gaussianas libres (g = 0)</div>
+                        <div class="eq-formula"><math display="block"><mi>k</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mspace width="0.2em"/><mi>t</mi></mrow><mrow><msup><mi>σ</mi><mn>4</mn></msup><mo>+</mo><msup><mi>t</mi><mn>2</mn></msup></mrow></mfrac><mo>,</mo><mspace width="1em"/><mi>ρ</mi><mo>∝</mo><mn>1</mn><mo>+</mo><mi>cos</mi><mo stretchy="false">(</mo><mi>k</mi><mi>x</mi><mo>+</mo><mi>φ</mi><mo stretchy="false">)</mo></math></div>
+                    </div>
                 </div>
             </details>
             <div class="eq-scope" data-i18n="eqScope"></div>
@@ -148,6 +166,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             <div class="status" id="status" role="status" aria-live="polite"></div>
             <div class="canvas-container">
                 <canvas id="simCanvas" width="512" height="512" role="img"></canvas>
+            </div>
+            <div class="profile-container">
+                <div class="profile-title" data-i18n="lblProfile">Perfil de densidad en y = 0</div>
+                <canvas id="profileCanvas" width="512" height="120" role="img"></canvas>
             </div>
             <p class="hint" data-i18n="hintText"></p>
         </main>
