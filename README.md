@@ -1,10 +1,12 @@
 # gross-pitaevskii-lab
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24829789.svg)](https://doi.org/10.5281/zenodo.24829789)
+
 > «Tecnósfera al servicio de la Biósfera.» — «La Paz Es El Camino.»
 
 Simulador dinámico de la **ecuación de Gross-Pitaevskii (GPE) en 2D**, en unidades adimensionales, con integración split-step por FFT y **cero dependencias**. Es el repositorio gemelo de [bose-einstein-lab](https://github.com/amurlaniakea/bose-einstein-lab), que se queda como visualización didáctica y no incluye la GPE.
 
-> **Estado: versión 0.1.0 (Fases 1 a 4 completas).** Núcleo numérico verificado, interfaz interactiva, vórtices cuantizados con agitador y expansión libre con interferencia de dos condensados, en ES/EN/FR. El DOI de Zenodo se añade tras publicar la release.
+> **Estado: versión 0.1.0 (Fases 1 a 4 completas).** Núcleo numérico verificado, interfaz interactiva, vórtices cuantizados con agitador y expansión libre con interferencia de dos condensados, en ES/EN/FR. Archivado en Zenodo con DOI [10.5281/zenodo.24829789](https://doi.org/10.5281/zenodo.24829789).
 
 ## 🚀 Demostración
 
@@ -139,7 +141,7 @@ La referencia exacta (gaussiana libre $f(u,t) = e^{-u^2/(2(\sigma^2 + it))}/\sqr
 2. **F2** interfaz (canvas, panel de control, ecuaciones, ES/EN/FR) *(hecha)*.
 3. **F3** vórtices cuantizados *(hecha)*.
 4. **F4** expansión libre e interferencia de dos condensados *(hecha)*.
-5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab *(en curso)*.
+5. **F5** release v0.1.0, DOI y enlace desde bose-einstein-lab *(hecha)*.
 
 ## 📦 Ejecutarlo en local
 
@@ -172,11 +174,26 @@ node --test tests/*.test.js
 
 ## ✏️ Cómo Citar
 
-Versión 0.1.0. El DOI de Zenodo se añadirá tras publicar la release; mientras tanto usa el archivo `CITATION.cff` o esta referencia:
+Si utilizas este software o material didáctico, cítalo con el archivo `CITATION.cff` incluido o con esta referencia (versión 0.1.0, archivada en Zenodo):
 
 ```text
-Sordo Martínez, P. (2026). gross-pitaevskii-lab (Versión 0.1.0). Repositorio de código abierto. https://github.com/amurlaniakea/gross-pitaevskii-lab
+Sordo Martínez, P. (2026). gross-pitaevskii-lab (Versión 0.1.0). Repositorio de código abierto. https://doi.org/10.5281/zenodo.24829789
 ```
+
+BibTeX:
+
+```bibtex
+@software{sordo_martinez_gross_pitaevskii_lab_2026,
+  author  = {Sordo Martínez, Pedro},
+  title   = {gross-pitaevskii-lab},
+  version = {0.1.0},
+  year    = {2026},
+  doi     = {10.5281/zenodo.24829789},
+  url     = {https://doi.org/10.5281/zenodo.24829789}
+}
+```
+
+El DOI de arriba corresponde a la versión 0.1.0; el registro de Zenodo la enlaza con su release de GitHub.
 
 ## 📄 Licencia
 

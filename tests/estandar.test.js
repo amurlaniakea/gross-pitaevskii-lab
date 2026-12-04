@@ -101,3 +101,20 @@ test('versión: CITATION.cff y package.json coinciden, es semver y la fecha de l
     assert.strictEqual(new Date(d[1] + 'T00:00:00Z').toISOString().slice(0, 10), d[1], 'fecha inexistente');
     assert.match(read('README.md'), new RegExp(`Versión ${v[1].replace(/\./g, '\\.')}`), 'el README debe citar la versión');
 });
+
+test('DOI: el mismo DOI de Zenodo en CITATION.cff, insignia, referencia y BibTeX, con URLs completas', () => {
+    const cff = read('CITATION.cff'), md = read('README.md');
+    const m = cff.match(/^doi: "(10\.5281\/zenodo\.\d+)"$/m);
+    assert.ok(m, 'falta doi en CITATION.cff');
+    const doi = m[1], esc = doi.replace(/[.\/]/g, '\\$&');
+    assert.match(md, new RegExp('\\]\\(https://doi\\.org/' + esc + '\\)'), 'enlace del DOI en el README');
+    assert.match(md, new RegExp('\\(https://zenodo\\.org/badge/DOI/' + esc + '\\.svg\\)'), 'insignia del DOI');
+    assert.match(md, new RegExp('Repositorio de código abierto\\. https://doi\\.org/' + esc), 'referencia en texto');
+    assert.match(md, new RegExp('doi\\s*=\\s*\\{' + esc + '\\}'), 'BibTeX: doi');
+    assert.match(md, new RegExp('url\\s*=\\s*\\{https://doi\\.org/' + esc + '\\}'), 'BibTeX: url');
+    assert.match(md, /author\s*=\s*\{Sordo Martínez, Pedro\}/, 'BibTeX con «Martínez» en UTF-8');
+    assert.doesNotMatch(md, /añad(e|irá) tras publicar la release/, 'texto de «DOI pendiente» sin retirar');
+    // solo los DOI de Zenodo (el README cita además DOI de artículos, que son otros)
+    const urls = [...md.matchAll(/https:\/\/doi\.org\/10\.5281\/zenodo\.\d+/g)].map((x) => x[0]);
+    assert.ok(urls.length >= 4 && urls.every((u) => u === 'https://doi.org/' + doi), 'URLs de Zenodo incoherentes: ' + urls);
+});
